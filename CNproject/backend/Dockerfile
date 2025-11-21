@@ -8,6 +8,7 @@ RUN npm install
 FROM node:18-alpine
 WORKDIR /app
 COPY --from=builder /app/node_modules ./node_modules
+COPY package.json .
 COPY server.js .
 
 # 3. 서버 실행

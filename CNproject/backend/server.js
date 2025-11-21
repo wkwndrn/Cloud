@@ -2,6 +2,9 @@ const express = require('express');
 const { Pool } = require('pg');
 const cors = require('cors');
 
+const client = require('prom-client');
+client.collectDefaultMetrics();
+
 const app = express();
 app.use(cors());
 app.use(express.json());
@@ -16,20 +19,23 @@ const pool = new Pool({
 });
 
 // 테이블 초기화 (최초 실행 시)
-pool.query('CREATE TABLE IF NOT EXISTS posts (id SERIAL PRIMARY KEY, title VARCHAR(100), content TEXT)', (err, res) => {
-  if (err) {
-    console.error('Error creating table', err.stack);
-  } else {
-    console.log('Table "posts" is ready');
+pool.query(
+  'CREATE TABLE IF NOT EXISTS posts (id SERIAL PRIMARY KEY, title VARCHAR(100), content TEXT)',
+  (err, res) => {
+    if (err) {
+      console.error('Error creating table', err.stack);
+    } else {
+      console.log('Table "posts" is ready');
+    }
   }
-});
+);
 
 // C: 게시글 생성
 app.post('/api/posts', async (req, res) => {
   try {
     const { title, content } = req.body;
     const newPost = await pool.query(
-      "INSERT INTO posts (title, content) VALUES ($1, $2) RETURNING *",
+      'INSERT INTO posts (title, content) VALUES ($1, $2) RETURNING *',
       [title, content]
     );
     res.json(newPost.rows[0]);
@@ -42,7 +48,7 @@ app.post('/api/posts', async (req, res) => {
 // R: 모든 게시글 조회
 app.get('/api/posts', async (req, res) => {
   try {
-    const allPosts = await pool.query("SELECT * FROM posts ORDER BY id DESC");
+    const allPosts = await pool.query('SELECT * FROM posts ORDER BY id DESC');
     res.json(allPosts.rows);
   } catch (err) {
     console.error(err.message);
@@ -55,11 +61,11 @@ app.put('/api/posts/:id', async (req, res) => {
   try {
     const { id } = req.params;
     const { content } = req.body;
-    await pool.query(
-      "UPDATE posts SET content = $1 WHERE id = $2",
-      [content, id]
-    );
-    res.json("Post was updated");
+    await pool.query('UPDATE posts SET content = $1 WHERE id = $2', [
+      content,
+      id,
+    ]);
+    res.json('Post was updated');
   } catch (err) {
     console.error(err.message);
     res.status(500).send('Server Error');
@@ -70,16 +76,20 @@ app.put('/api/posts/:id', async (req, res) => {
 app.delete('/api/posts/:id', async (req, res) => {
   try {
     const { id } = req.params;
-    await pool.query("DELETE FROM posts WHERE id = $1", [id]);
-    res.json("Post was deleted");
+    await pool.query('DELETE FROM posts WHERE id = $1', [id]);
+    res.json('Post was deleted');
   } catch (err) {
     console.error(err.message);
     res.status(500).send('Server Error');
   }
 });
 
+app.get('/metrics', async (req, res) => {
+  res.set('Content-Type', client.register.contentType); // 응답 헤더 설정
+  res.end(await client.register.metrics()); // 메트릭 데이터 응답
+});
+
 const port = 5000;
 app.listen(port, () => {
   console.log(`Backend server listening on port ${port}`);
 });
-
